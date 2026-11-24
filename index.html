@@ -302,7 +302,7 @@ var docx=function(e){"use strict";var t=Object.defineProperty,r=Object.definePro
 
     <!-- DASHBOARD -->
     <div class="view active" id="view-painel">
-      <div id="painel-prazos-alerta"></div>
+      <!-- alerta de prazos removido do Painel financeiro (prazos ficam no Quadro de Serviços) -->
       <div class="metrics-grid">
         <div class="metric-card"><div class="metric-label">Faturamento do Mês</div><div class="metric-value" id="m-fat" style="letter-spacing:0">R$ 0</div><span class="metric-badge badge-green">▲</span></div>
         <div class="metric-card" onclick="nav('agenda')" style="cursor:pointer">
@@ -1149,6 +1149,30 @@ var docx=function(e){"use strict";var t=Object.defineProperty,r=Object.definePro
 </div></div>
 
 <!-- MODAL COMPROMISSO -->
+<div class="modal-overlay" id="modal-pauta" style="display:none">
+<div class="modal" style="max-width:460px">
+  <div class="modal-header">
+    <div class="modal-title">✏ Editar item da pauta</div>
+    <button class="btn btn-ghost" onclick="closeM('modal-pauta')">✕</button>
+  </div>
+  <div class="modal-body">
+    <input type="hidden" id="mpe-id">
+    <div class="form-group" style="margin-bottom:12px">
+      <label>O que fazer</label>
+      <textarea class="form-control" id="mpe-texto" rows="3" style="resize:vertical" onkeydown="if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();salvarPautaEd()}"></textarea>
+    </div>
+    <div class="form-grid form-grid-2">
+      <div class="form-group"><label>Dia</label><input type="date" class="form-control" id="mpe-data"></div>
+      <div class="form-group"><label>OS vinculada</label><select class="form-control" id="mpe-os"></select></div>
+    </div>
+  </div>
+  <div class="modal-footer">
+    <button class="btn btn-ghost" style="color:var(--red);margin-right:auto" onclick="if(confirm('Remover este item da pauta?')){delPauta(document.getElementById('mpe-id').value);closeM('modal-pauta')}">🗑 Remover</button>
+    <button class="btn btn-outline" onclick="closeM('modal-pauta')">Cancelar</button>
+    <button class="btn btn-gold" onclick="salvarPautaEd()">Salvar</button>
+  </div>
+</div>
+</div>
 <div class="modal-overlay" id="modal-comp" style="display:none">
 <div class="modal" style="max-width:520px">
   <div class="modal-header">
@@ -4734,7 +4758,26 @@ function addPautaDe(tipo,id){
 function togPauta(id){const x=_pauta().find(i=>i.id===id);if(!x)return;x.feito=!x.feito;x.feitoEm=x.feito?today():'';
   if(x.compId){const c=(ST.compromissos||[]).find(k=>k.id===x.compId);if(c)c.concluido=x.feito;}save();renderPauta();renderDash()}
 function delPauta(id){ST.pauta=_pauta().filter(i=>i.id!==id);save();renderPauta();renderDash()}
-function editPauta(id){const x=_pauta().find(i=>i.id===id);if(!x)return;const t=prompt('Editar item da pauta:',x.texto);if(t===null||!t.trim())return;x.texto=t.trim();save();renderPauta()}
+function editPauta(id){
+  const x=_pauta().find(i=>i.id===id);if(!x)return;
+  document.getElementById('mpe-id').value=id;
+  document.getElementById('mpe-texto').value=x.texto||'';
+  document.getElementById('mpe-data').value=x.data||today();
+  const os=ST.orcamentos.filter(o=>o.id===x.orcId||(_orcValido(o)&&(_prazoAtivo(o)||_semPrazoPendente(o))));
+  const sel=document.getElementById('mpe-os');
+  sel.innerHTML='<option value="">— nenhuma —</option>'+os.map(o=>`<option value="${o.id}">OS ${escH(o.num)} — ${escH(o.cliente)}</option>`).join('');
+  sel.value=x.orcId||'';
+  openM('modal-pauta');setTimeout(()=>{const t=document.getElementById('mpe-texto');t.focus();t.setSelectionRange(t.value.length,t.value.length)},50);
+}
+function salvarPautaEd(){
+  const x=_pauta().find(i=>i.id===document.getElementById('mpe-id').value);if(!x){closeM('modal-pauta');return}
+  const t=document.getElementById('mpe-texto').value.trim();if(!t){document.getElementById('mpe-texto').focus();return}
+  const d=document.getElementById('mpe-data').value||x.data;
+  x.texto=t;x.orcId=document.getElementById('mpe-os').value;
+  if(d!==x.data){x.data=d;x.ordem=Math.max(0,..._pauta().filter(i=>i.data===d&&i.id!==x.id).map(i=>i.ordem||0))+1;delete x.adiadoDe;
+    _toastPrazo('Item movido para '+fmtD(d));}
+  save();closeM('modal-pauta');renderDash();if(document.getElementById('view-agenda').classList.contains('active'))renderPauta();
+}
 function movPauta(id,dir){
   const dia=_pautaDia||today();
   const lst=_itensDia(dia).filter(x=>!x.feito);
@@ -5018,9 +5061,9 @@ function _qdPautaHTML(){
     return`<div class="qdp-card${x.feito?' feito':''}" ${!x.feito?`draggable="true" ondragstart="pautaDragStart(event,'${x.id}')" ondragover="event.preventDefault()" ondrop="qdPautaDrop(event,'${x.id}')"`:''}>
       <span class="qdp-n">${x.feito?'✓':n+'º'}</span>
       <input type="checkbox" ${x.feito?'checked':''} onchange="togPauta('${x.id}')" title="${x.feito?'Desmarcar':'Marcar como feito'}" style="width:16px;height:16px;flex-shrink:0;cursor:pointer;margin-top:1px">
-      <div style="flex:1;min-width:0"><div class="qdc-t" title="${escH(x.texto)} (duplo clique para editar)" ondblclick="editPauta('${x.id}')" style="cursor:pointer;${x.feito?'text-decoration:line-through;font-weight:500':''}">${escH(x.texto)}</div>
+      <div style="flex:1;min-width:0"><div class="qdc-t" title="${escH(x.texto)} (clique para editar)" onclick="editPauta('${x.id}')" style="cursor:pointer;${x.feito?'text-decoration:line-through;font-weight:500':''}">${escH(x.texto)}</div>
         ${x.adiadoDe&&!x.feito?`<div class="qdc-s" style="color:var(--amber)">↪ desde ${fmtD(x.adiadoDe).slice(0,5)}</div>`:''}
-        <div style="display:flex;gap:0;margin-top:2px">${!x.feito?`<button class="btn btn-ghost btn-sm" onclick="qdPautaMov('${x.id}',-1)" title="Fazer antes">◀</button><button class="btn btn-ghost btn-sm" onclick="qdPautaMov('${x.id}',1)" title="Fazer depois">▶</button><button class="btn btn-ghost btn-sm" onclick="adiarPauta('${x.id}')" title="Adiar para o próximo dia útil">⏭</button>`:''}${x.orcId?`<button class="btn btn-ghost btn-sm" onclick="verOrc('${x.orcId}')" title="Ver OS">🔧</button>`:''}<button class="btn btn-ghost btn-sm" onclick="delPauta('${x.id}')" title="Remover da pauta">✕</button></div>
+        <div style="display:flex;gap:0;margin-top:2px">${!x.feito?`<button class="btn btn-ghost btn-sm" onclick="qdPautaMov('${x.id}',-1)" title="Fazer antes">◀</button><button class="btn btn-ghost btn-sm" onclick="qdPautaMov('${x.id}',1)" title="Fazer depois">▶</button><button class="btn btn-ghost btn-sm" onclick="adiarPauta('${x.id}')" title="Adiar para o próximo dia útil">⏭</button>`:''}${x.orcId?`<button class="btn btn-ghost btn-sm" onclick="verOrc('${x.orcId}')" title="Ver OS">🔧</button>`:''}<button class="btn btn-ghost btn-sm" onclick="editPauta('${x.id}')" title="Editar (corrigir texto, dia ou OS)">✏</button><button class="btn btn-ghost btn-sm" onclick="delPauta('${x.id}')" title="Remover da pauta">✕</button></div>
       </div></div>`}).join('');
   return`<div class="qdc-head" style="margin-top:8px;padding-top:8px;border-top:1px dashed var(--gray-200)">📝 Pauta de hoje <span style="font-weight:500;font-size:11.5px;color:var(--gray-500)">${itens.length?`${itens.length-pend}/${itens.length} feitos · arraste ou use ◀ ▶ para ordenar`:'sequência de execução do dia'}</span>
       <span style="margin-left:auto;display:flex;gap:4px;flex:1 1 220px;max-width:340px"><input class="form-control" id="qdp-novo" placeholder="O que fazer hoje? (Enter)" style="height:30px;font-size:12px;padding:4px 8px" onkeydown="if(event.key==='Enter')qdPautaAdd()"><button class="btn btn-outline btn-sm" onclick="qdPautaAdd()">+</button></span></div>
