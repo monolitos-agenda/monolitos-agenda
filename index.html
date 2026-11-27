@@ -179,6 +179,8 @@ select.form-control{cursor:pointer}
 .qd-board{display:flex;gap:12px;overflow-x:auto;padding-bottom:10px;scroll-snap-type:x mandatory;align-items:flex-start}
 .qd-col{flex:1 0 228px;min-width:228px;background:var(--gray-100);border-radius:12px;padding:10px;scroll-snap-align:start;border:2px solid transparent}
 .qd-col.qd-over{border-color:var(--gold)}
+.qd-col.qd-ins-e{box-shadow:-4px 0 0 var(--gold)}.qd-col.qd-ins-d{box-shadow:4px 0 0 var(--gold)}.qd-col.qd-col-arr{opacity:.45}
+.qd-colh[draggable=true]{cursor:grab}.qd-colh[draggable=true]:active{cursor:grabbing}.qd-grip{color:var(--gray-300);margin-right:5px;font-size:12px}
 .qd-ult{font-size:11px;color:var(--gray-500);margin-top:5px;padding:3px 6px;background:var(--gray-50);border-radius:6px;line-height:1.35}.qd-ult b{color:var(--navy);font-weight:600}.qd-ult.velho b{color:var(--amber)}
 .qd-coled{border:none;background:none;cursor:pointer;color:var(--gray-300);font-size:11px;padding:0 2px;opacity:0;transition:opacity .15s}.qd-col:hover .qd-coled{opacity:1}@media(hover:none){.qd-coled{opacity:1}}
 .qd-colh{display:flex;justify-content:space-between;align-items:center;font-size:12.5px;font-weight:600;color:var(--navy);margin:2px 4px 10px}
@@ -460,7 +462,7 @@ var docx=function(e){"use strict";var t=Object.defineProperty,r=Object.definePro
         <button class="btn btn-outline btn-sm" onclick="abrirLocais()">📍 Locais</button>
         <button class="btn btn-outline btn-sm" onclick="abrirColunas()">✏ Colunas</button>
         <button class="btn btn-outline btn-sm" onclick="abrirCfgPrazos()">⚙ Prazos padrão</button>
-        <span class="qd-hint" style="font-size:11px;color:var(--gray-400);margin-left:auto">Clique num cartão para ver tudo · no PC, arraste entre as colunas</span>
+        <span class="qd-hint" style="font-size:11px;color:var(--gray-400);margin-left:auto">Clique num cartão para ver tudo · no PC, arraste entre as colunas · arraste o título (⠿) para mudar a coluna de lugar</span>
       </div>
       <div id="qd-board" class="qd-board"></div>
       <div id="qd-lista-prot" style="display:none">
@@ -645,6 +647,11 @@ var docx=function(e){"use strict";var t=Object.defineProperty,r=Object.definePro
         <div class="metric-card"><div class="metric-label">Lucro Líquido</div><div class="metric-value" id="rel-luc">R$ 0</div></div>
         <div class="metric-card"><div class="metric-label">Margem</div><div class="metric-value" id="rel-mar">0%</div></div>
       </div>
+      <div class="card" style="margin-bottom:16px"><div class="card-body" style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 20px">
+        <div><div style="font-weight:600;color:var(--navy);font-size:13.5px">📄 Declaração de Faturamento</div>
+        <div style="font-size:11.5px;color:var(--gray-500);margin-top:2px">Escolha o período (padrão: últimos 12 meses). PDF com os dados da empresa, pronto para assinar.</div></div>
+        <button class="btn btn-gold" onclick="abrirDeclFat()">Gerar declaração</button>
+      </div></div>
       <div class="card"><div class="card-header"><span class="card-title">Resumo Mensal</span></div>
         <div class="table-wrap"><table><thead><tr><th>Mês/Ano</th><th>Orçamentos</th><th>Receita</th><th>Custos</th><th>Lucro</th></tr></thead><tbody id="tbody-rel"></tbody></table></div>
       </div>
@@ -1149,6 +1156,44 @@ var docx=function(e){"use strict";var t=Object.defineProperty,r=Object.definePro
 </div></div>
 
 <!-- MODAL COMPROMISSO -->
+<div class="modal-overlay" id="modal-declfat" style="display:none">
+<div class="modal" style="max-width:640px">
+  <div class="modal-header">
+    <div class="modal-title">📄 Declaração de Faturamento</div>
+    <button class="btn btn-ghost" onclick="closeM('modal-declfat')">✕</button>
+  </div>
+  <div class="modal-body">
+    <div class="form-grid form-grid-2">
+      <div class="form-group"><label>A partir do mês</label><input type="month" class="form-control" id="df-ini" onchange="dfIniMudou()"></div>
+      <div class="form-group"><label>Até o mês</label><input type="month" class="form-control" id="df-fim" onchange="dfCarregar()"></div>
+      <div class="form-group" style="grid-column:1/-1;margin-top:-4px"><span style="font-size:11.5px;color:var(--gray-500)" id="df-per-info"></span></div>
+      <div class="form-group" style="grid-column:1/-1"><label>Destinatário</label><input class="form-control" id="df-dest" placeholder="Ex: Banco do Brasil S.A. (vazio = para os devidos fins)"></div>
+    </div>
+    <div style="font-size:11px;font-weight:600;color:var(--gray-500);text-transform:uppercase;letter-spacing:.05em;margin:12px 0 6px">Quem assina pela empresa</div>
+    <div class="form-grid form-grid-2">
+      <div class="form-group"><label>Nome</label><input class="form-control" id="df-nome"></div>
+      <div class="form-group"><label>CPF</label><input class="form-control" id="df-cpf" placeholder="000.000.000-00"></div>
+      <div class="form-group" style="grid-column:1/-1"><label>Qualificação</label><input class="form-control" id="df-qual" placeholder="Ex: Sócia Administradora"></div>
+    </div>
+    <label style="display:flex;gap:8px;align-items:center;font-size:12.5px;margin:10px 0 6px;cursor:pointer"><input type="checkbox" id="df-cont-on" onchange="document.getElementById('df-cont-box').style.display=this.checked?'grid':'none'"> Incluir assinatura do contador (alguns bancos exigem)</label>
+    <div class="form-grid form-grid-2" id="df-cont-box" style="display:none">
+      <div class="form-group"><label>Contador(a)</label><input class="form-control" id="df-cont-nome"></div>
+      <div class="form-group"><label>CRC</label><input class="form-control" id="df-cont-crc" placeholder="Ex: CRC/CE 000000/O-0"></div>
+    </div>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin:14px 0 6px;gap:8px;flex-wrap:wrap">
+      <div style="font-size:11px;font-weight:600;color:var(--gray-500);text-transform:uppercase;letter-spacing:.05em">Faturamento mês a mês</div>
+      <button class="btn btn-ghost btn-sm" onclick="dfCarregar(true)" title="Desfaz ajustes manuais e puxa de novo os recebimentos do app">↺ Recarregar do app</button>
+    </div>
+    <div style="font-size:11.5px;color:var(--gray-500);margin-bottom:8px">Valores preenchidos pelos recebimentos lançados no app. Se precisar, ajuste para coincidir com as notas fiscais e a contabilidade.</div>
+    <div id="df-meses" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:6px 12px"></div>
+    <div style="display:flex;justify-content:flex-end;gap:18px;margin-top:10px;font-size:13px"><span>Média: <b id="df-media">R$ 0,00</b></span><span>Total: <b id="df-total" style="color:var(--navy)">R$ 0,00</b></span></div>
+  </div>
+  <div class="modal-footer">
+    <button class="btn btn-outline" onclick="closeM('modal-declfat')">Cancelar</button>
+    <button class="btn btn-gold" onclick="gerarDeclFat()">📄 Gerar PDF</button>
+  </div>
+</div>
+</div>
 <div class="modal-overlay" id="modal-pauta" style="display:none">
 <div class="modal" style="max-width:460px">
   <div class="modal-header">
@@ -2033,8 +2078,11 @@ async function load(){
         const remote = snap.data();
         const local = localStorage.getItem('monolitos_v3');
         const localData = local ? JSON.parse(local) : null;
-        if(!localData || remote.nextNum >= (localData.nextNum||0) ||
-           (remote.orcamentos||[]).length >= (localData.orcamentos||[]).length){
+        // com carimbo de horário (_upd) vale a versão gravada por último; sem ele, regra antiga por contagem
+        const usarRemoto=(remote._upd||localData?._upd)
+          ? (remote._upd||0) >= (localData?._upd||0)
+          : (!localData || remote.nextNum >= (localData.nextNum||0) || (remote.orcamentos||[]).length >= (localData.orcamentos||[]).length);
+        if(!localData || usarRemoto){
           ST = remote;
         } else {
           ST = localData;
@@ -2061,6 +2109,7 @@ async function load(){
 }
 
 async function save(){
+  ST._upd = Date.now();
   try { localStorage.setItem('monolitos_v3', JSON.stringify(ST)); } catch(e){}
   setTimeout(_qdRefresh,0);
   if(!db){showSyncBadge(true);return;}
@@ -2092,28 +2141,34 @@ function showSyncBadge(error){
   setTimeout(()=>{ b.style.opacity='0'; }, 3000);
 }
 
+let _remotoPend=null;
+function _aplicarRemoto(remote){
+  _remotoPend=null;
+  ST = remote;
+  try{ localStorage.setItem('monolitos_v3', JSON.stringify(ST)); }catch(e){}
+  aplicarEmpresa();
+  const active = document.querySelector('.view.active');
+  if(active){
+    const id = active.id.replace('view-','');
+    const refreshMap = {painel:renderDash,orcamentos:renderOrc,clientes:renderCli,
+      recebimentos:renderRec,custos:renderCus,relatorios:renderRel,agenda:renderAgenda,quadro:renderQuadro,protocolos:renderProtocolos,sigef:renderSigef};
+    try{ if(refreshMap[id]) refreshMap[id](); else renderDash(); }catch(e){console.warn(e)}
+  }
+  showSyncBadge();
+}
 // Real-time listener: update UI when data changes on another device
 function startRealtimeSync(){
   if(!db)return;
   db.collection('agenda').doc(DOC_ID).onSnapshot(snap => {
-    if(snap.exists){
+    if(snap.exists && !snap.metadata.hasPendingWrites){
       const remote = snap.data();
-      // Only update if remote is newer (higher nextNum or more records)
-      if(remote.nextNum > ST.nextNum ||
-         remote.orcamentos?.length > ST.orcamentos?.length ||
-         remote.recebimentos?.length > ST.recebimentos?.length){
-        ST = remote;
-        try{ localStorage.setItem('monolitos_v3', JSON.stringify(ST)); }catch(e){}
-        aplicarEmpresa();
-        // Refresh current view silently
-        const active = document.querySelector('.view.active');
-        if(active){
-          const id = active.id.replace('view-','');
-          const refreshMap = {painel:renderDash,orcamentos:renderOrc,clientes:renderCli,
-            recebimentos:renderRec,custos:renderCus,relatorios:renderRel,agenda:renderAgenda,quadro:renderQuadro,protocolos:renderProtocolos,sigef:renderSigef};
-          if(refreshMap[id]) refreshMap[id]();
-        }
-        showSyncBadge();
+      // Atualiza sempre que o servidor tiver versão gravada depois da local (inclusões E edições)
+      const maisNovo = (remote._upd||ST._upd)
+        ? (remote._upd||0) > (ST._upd||0)
+        : (remote.nextNum > ST.nextNum || remote.orcamentos?.length > ST.orcamentos?.length || remote.recebimentos?.length > ST.recebimentos?.length);
+      if(maisNovo){
+        if(document.querySelector('.modal-overlay[style*="flex"]')) _remotoPend = remote; // aplica ao fechar a janela
+        else _aplicarRemoto(remote);
       }
     }
   }, err => console.warn('Realtime sync error:', err));
@@ -2141,7 +2196,7 @@ function nav(n){
   const R={painel:renderDash,agenda:renderAgenda,servicos:renderServicos,orcamentos:renderOrc,clientes:renderCli,recebimentos:renderRec,custos:renderCus,relatorios:renderRel,configuracoes:renderCfg,financeiro:()=>{},quadro:renderQuadro,acervo:renderAcervo,protocolos:renderProtocolos,sigef:renderSigef,vistoria:initVistoria,consulta:initConsulta};
   if(R[n])R[n]();
 }
-function closeM(id){document.getElementById(id).style.display='none'}
+function closeM(id){document.getElementById(id).style.display='none';if(_remotoPend&&!document.querySelector('.modal-overlay[style*="flex"]')){const r=_remotoPend;_remotoPend=null;if((r._upd||0)>(ST._upd||0))_aplicarRemoto(r)}}
 function openM(id){document.getElementById(id).style.display='flex'}
 
 // ===== SERVIÇOS =====
@@ -3511,6 +3566,105 @@ function renderRel(){
     keys.map(k=>{const[y,m]=k.split('-');const nm=ms[parseInt(m)-1]+'/'+y;const d=pm[k];const lc=d.r-d.c;
       return`<tr style="cursor:pointer" onclick="abrirDetalheFatMes('${k}','${nm}')"><td><strong>${nm}</strong></td><td>${d.q}</td><td style="color:var(--green)">${fmtM(d.r)}</td><td style="color:var(--red)">${fmtM(d.c)}</td><td style="color:${lc>=0?'var(--green)':'var(--red)'}"><strong>${fmtM(lc)}</strong></td></tr>`;
     }).join('');
+}
+// ===== DECLARAÇÃO DE FATURAMENTO (últimos 12 meses) =====
+const DF_MESES=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
+let _dfVals={};
+function _dfMesAdd(k,n){const d=new Date(+k.slice(0,4),+k.slice(5,7)-1+n,1);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')}
+function _dfLista(ini,fim){const r=[];let k=ini;while(k<=fim&&r.length<36){r.push(k);k=_dfMesAdd(k,1)}return r}
+function _dfPer(){return{ini:document.getElementById('df-ini').value,fim:document.getElementById('df-fim').value}}
+function dfIniMudou(){const i=document.getElementById('df-ini').value;if(i)document.getElementById('df-fim').value=_dfMesAdd(i,11);dfCarregar()}
+function _dfRecMes(k){return ST.recebimentos.filter(r=>(r.data||'').slice(0,7)===k).reduce((a,r)=>a+parseFloat(r.valor||0),0)}
+function abrirDeclFat(){
+  const c=ST.declFat||{},h=today();const d=new Date(+h.slice(0,4),+h.slice(5,7)-2,1);
+  const fimP=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0'); // último mês completo
+  document.getElementById('df-fim').value=fimP;document.getElementById('df-ini').value=_dfMesAdd(fimP,-11);
+  document.getElementById('df-dest').value=c.dest!==undefined?c.dest:'Banco do Brasil S.A.';
+  document.getElementById('df-nome').value=c.nome||'';document.getElementById('df-cpf').value=c.cpf||'';
+  document.getElementById('df-qual').value=c.qual||'Sócia Administradora';
+  document.getElementById('df-cont-on').checked=!!c.contOn;document.getElementById('df-cont-box').style.display=c.contOn?'grid':'none';
+  document.getElementById('df-cont-nome').value=c.contNome||'';document.getElementById('df-cont-crc').value=c.contCrc||'';
+  _dfVals={};dfCarregar(true);openM('modal-declfat');
+}
+function _dfNum(v){v=String(v||'').trim();if(!v)return 0;if(v.includes(','))v=v.replace(/\./g,'').replace(',','.');return parseFloat(v)||0}
+function _dfFmt(n){return n.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}
+function dfCarregar(reset){
+  const{ini,fim}=_dfPer();if(!ini||!fim)return;
+  if(reset)_dfVals={};
+  const lista=_dfLista(ini,fim),inf=document.getElementById('df-per-info');
+  inf.textContent=ini>fim?'⚠ O mês inicial está depois do mês final.':`${lista.length} ${lista.length===1?'mês':'meses'} no período`+(lista.length>=36?' (máximo de 36)':'');
+  inf.style.color=ini>fim?'var(--red)':'';
+  document.getElementById('df-meses').innerHTML=lista.map(k=>{
+    const v=k in _dfVals?_dfVals[k]:_dfRecMes(k);
+    return`<label style="display:flex;align-items:center;gap:8px;font-size:12px"><span style="width:62px;color:var(--gray-700)">${DF_MESES[+k.slice(5)-1].slice(0,3)}/${k.slice(0,4)}</span><input class="form-control" data-k="${k}" value="${_dfFmt(v)}" style="text-align:right;padding:5px 8px" oninput="_dfVals[this.dataset.k]=_dfNum(this.value);dfTotal()" onblur="this.value=_dfFmt(_dfNum(this.value))"></label>`}).join('');
+  dfTotal();
+}
+function dfTotal(){
+  const ins=[...document.querySelectorAll('#df-meses input')],t=ins.reduce((a,i)=>a+_dfNum(i.value),0);
+  document.getElementById('df-total').textContent=fmtM(t);document.getElementById('df-media').textContent=fmtM(ins.length?t/ins.length:0);
+}
+// valor por extenso (reais e centavos)
+function _extenso(n){
+  const u=['','um','dois','três','quatro','cinco','seis','sete','oito','nove','dez','onze','doze','treze','quatorze','quinze','dezesseis','dezessete','dezoito','dezenove'];
+  const dz=['','','vinte','trinta','quarenta','cinquenta','sessenta','setenta','oitenta','noventa'];
+  const ct=['','cento','duzentos','trezentos','quatrocentos','quinhentos','seiscentos','setecentos','oitocentos','novecentos'];
+  const ate999=x=>{if(x===0)return'';if(x===100)return'cem';const c=Math.floor(x/100),r=x%100,p=[];if(c)p.push(ct[c]);if(r){if(r<20)p.push(u[r]);else{const d=Math.floor(r/10),un=r%10;p.push(dz[d]+(un?' e '+u[un]:''))}}return p.join(' e ')};
+  const inteiro=x=>{if(x===0)return'zero';const g=[['',''],['mil','mil'],['milhão','milhões'],['bilhão','bilhões']];const partes=[];let i=0;
+    while(x>0){const t=x%1000;if(t){const w=i===1&&t===1?'mil':ate999(t)+(i?' '+(t===1?g[i][0]:g[i][1]):'');partes.unshift({w,t})}x=Math.floor(x/1000);i++}
+    return partes.map((p,j)=>j===0?p.w:((j===partes.length-1&&(p.t<100||p.t%100===0))?' e ':' ')+p.w).join('')};
+  const cents=Math.round(n*100),re=Math.floor(cents/100),ce=cents%100;let s='';
+  if(re){const w=inteiro(re);s=w+(/(lhão|lhões)$/.test(w)?' de':'')+(re===1?' real':' reais')}
+  if(ce)s+=(s?' e ':'')+inteiro(ce)+(ce===1?' centavo':' centavos');
+  return s||'zero real';
+}
+function gerarDeclFat(){
+  const g=id=>document.getElementById(id).value.trim();
+  const ini=g('df-ini'),fim=g('df-fim');if(!ini||!fim){alert('Informe o mês inicial e o mês final.');return}
+  if(ini>fim){alert('O mês inicial está depois do mês final.');return}
+  const nome=g('df-nome');if(!nome){alert('Informe o nome de quem assina pela empresa.');document.getElementById('df-nome').focus();return}
+  const cfg={dest:g('df-dest'),nome,cpf:g('df-cpf'),qual:g('df-qual'),contOn:document.getElementById('df-cont-on').checked,contNome:g('df-cont-nome'),contCrc:g('df-cont-crc')};
+  ST.declFat=cfg;save();
+  const meses=_dfLista(ini,fim).map(k=>{const i=document.querySelector(`#df-meses input[data-k="${k}"]`);return{k,v:i?_dfNum(i.value):_dfRecMes(k)}});
+  const total=meses.reduce((a,m)=>a+m.v,0),nM=meses.length;
+  const NUMEXT=['','1 (um)','2 (dois)','3 (três)','4 (quatro)','5 (cinco)','6 (seis)','7 (sete)','8 (oito)','9 (nove)','10 (dez)','11 (onze)','12 (doze)'];
+  const qtd=nM<=12?NUMEXT[nM]:String(nM);
+  const nm=k=>DF_MESES[+k.slice(5)-1]+'/'+k.slice(0,4);
+  const razao=EMP.razao||ST.banco.razao||EMP.nomeDoc||EMP.fantasia,fant=EMP.fantasia||ST.banco.fantasia||'';
+  const cnpj=EMP.cnpj||ST.banco.titular||'';
+  const h=today(),dataExt=`${+h.slice(8)} de ${DF_MESES[+h.slice(5,7)-1].toLowerCase()} de ${h.slice(0,4)}`;
+  const nomeArquivo=`Declaração de Faturamento - ${nm(meses[0].k).replace('/','-')} a ${nm(fim).replace('/','-')}`;
+  const linhas=meses.map((m,i)=>`<tr style="background:${i%2?'#faf8f4':'#fff'}"><td style="padding:5px 12px;border-bottom:1px solid #ece7df">${nm(m.k)}</td><td style="padding:5px 12px;border-bottom:1px solid #ece7df;text-align:right">R$ ${_dfFmt(m.v)}</td></tr>`).join('');
+  const ass=(n,l1,l2)=>`<div style="flex:1;min-width:220px;text-align:center"><div style="border-top:1px solid #1c1a17;margin:0 14px 5px;padding-top:6px;font-weight:700;font-size:12px">${escH(n)}</div><div style="font-size:11px;color:#4a463f">${escH(l1)}</div>${l2?`<div style="font-size:11px;color:#4a463f">${escH(l2)}</div>`:''}</div>`;
+  const htmlDoc=`<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><title>${escH(nomeArquivo)}</title>
+<style>*{box-sizing:border-box;margin:0;padding:0}body{font-family:Calibri,'Trebuchet MS','Segoe UI',Arial,sans-serif;color:#1c1a17;font-size:12.5px}
+.doc{padding:16mm 20mm 12mm}@media print{@page{size:A4;margin:0}}</style></head><body><div class="doc">
+  <div style="text-align:center;border-bottom:2px solid #0f2240;padding-bottom:10px;margin-bottom:22px">
+    ${_empLogoHTML(52)}
+    <div style="font-size:15px;font-weight:700;color:#0f2240;text-transform:uppercase">${escH(razao)}</div>
+    ${fant&&fant!==razao?`<div style="font-size:11.5px;color:#4a463f">${escH(fant)}</div>`:''}
+    <div style="font-size:11px;color:#4a463f;margin-top:3px">CNPJ ${escH(cnpj)}${EMP.end?' · '+escH(EMP.end):''}</div>
+    <div style="font-size:11px;color:#4a463f">${[EMP.email,EMP.cel].filter(Boolean).map(escH).join(' · ')}</div>
+  </div>
+  <div style="text-align:center;font-size:16px;font-weight:700;letter-spacing:.06em;color:#0f2240;margin-bottom:20px">DECLARAÇÃO DE FATURAMENTO</div>
+  <p style="text-align:justify;line-height:1.7;margin-bottom:16px">Declaramos${cfg.dest?`, para fins de apresentação ao <b>${escH(cfg.dest)}</b>`:', para os devidos fins'}, que a empresa <b>${escH(razao)}</b>, inscrita no CNPJ sob o nº <b>${escH(cnpj)}</b>${EMP.end?`, com sede em ${escH(EMP.end)}`:''}, obteve, no período de <b>${nm(meses[0].k)}</b> a <b>${nm(fim)}</b> (${qtd} ${nM===1?'mês':'meses'}), o faturamento bruto abaixo discriminado:</p>
+  <table style="width:70%;margin:0 auto 6px;border-collapse:collapse;font-size:12.5px;border:1px solid #d9d2c5">
+    <thead><tr style="background:#0f2240;color:#fff"><th style="padding:7px 12px;text-align:left">Mês/Ano</th><th style="padding:7px 12px;text-align:right">Faturamento bruto</th></tr></thead>
+    <tbody>${linhas}</tbody>
+    <tfoot><tr style="background:#f3ede0;font-weight:700"><td style="padding:7px 12px">TOTAL (${nM} ${nM===1?'mês':'meses'})</td><td style="padding:7px 12px;text-align:right">R$ ${_dfFmt(total)}</td></tr>
+    <tr><td style="padding:5px 12px;color:#4a463f">Média mensal</td><td style="padding:5px 12px;text-align:right;color:#4a463f">R$ ${_dfFmt(total/nM)}</td></tr></tfoot>
+  </table>
+  <p style="text-align:center;font-size:11.5px;color:#4a463f;margin-bottom:18px">Total: ${_extenso(total)}.</p>
+  <p style="text-align:justify;line-height:1.7;margin-bottom:26px">Declaramos, ainda, que as informações acima são verdadeiras e correspondem aos registros da empresa, assumindo inteira responsabilidade por elas.</p>
+  <p style="text-align:right;margin-bottom:56px">${escH(EMP.cidade||'Fortaleza')}/CE, ${dataExt}.</p>
+  <div style="display:flex;gap:30px;justify-content:center;flex-wrap:wrap">
+    ${ass(nome,(cfg.qual||'Representante legal')+' — '+razao,cfg.cpf?'CPF '+cfg.cpf:'')}
+    ${cfg.contOn&&cfg.contNome?ass(cfg.contNome,'Contador(a)',cfg.contCrc):''}
+  </div>
+  <div class="no-print" style="margin-top:26px;display:flex;justify-content:center"><button style="padding:9px 18px;background:#0f2240;color:white;border:none;border-radius:8px;cursor:pointer;font-size:12px;font-weight:600" onclick="window.print()">🖨 Imprimir / Salvar PDF</button></div>
+</div><style>@media print{.no-print{display:none!important}}</style>
+${'<'+'script>'}window.onload=function(){document.title=${JSON.stringify(nomeArquivo)};setTimeout(()=>window.print(),300)};${'</'+'script>'}</body></html>`;
+  closeM('modal-declfat');
+  abrirDocParaImpressao(htmlDoc,nomeArquivo);
 }
 // Melhoria 3: detalhamento do faturamento de um mês, com todas as entradas por data
 function abrirDetalheFatMes(k,nm){
@@ -5150,8 +5304,8 @@ function renderQuadro(){
       const antigos=ST.orcamentos.filter(o=>_orcPendente(o)&&!_orcRecente(o)).length;
       if(antigos)corpo+=`<button class="qd-add" style="margin-bottom:6px" onclick="qdOrcMostrarTodos()">${_qdOrcTodos?'Ocultar os mais antigos':`Mostrar mais antigos que ${QD_ORC_DIAS} dias (${antigos})`}</button>`;
     }
-    return`<div class="qd-col" ondragover="event.preventDefault();this.classList.add('qd-over')" ondragleave="this.classList.remove('qd-over')" ondrop="qdDrop(event,'${c.k}');this.classList.remove('qd-over')">
-      <div class="qd-colh"><span>${c.ic} ${escH(c.t)}</span><span style="display:flex;gap:4px;align-items:center"><button class="qd-coled" title="Renomear / reordenar colunas" onclick="abrirColunas()">✏</button><span class="qd-cnt">${cards.length}</span></span></div>
+    return`<div class="qd-col" data-col="${c.k}" ondragover="event.preventDefault();qdColOver(event,this)" ondragleave="this.classList.remove('qd-over','qd-ins-e','qd-ins-d')" ondrop="qdDrop(event,'${c.k}');this.classList.remove('qd-over','qd-ins-e','qd-ins-d')">
+      <div class="qd-colh" draggable="true" ondragstart="qdColDragStart(event,'${c.k}')" ondragend="qdColDragEnd()" title="Arraste o título para trocar a coluna de posição"><span><span class="qd-grip">⠿</span>${c.ic} ${escH(c.t)}</span><span style="display:flex;gap:2px;align-items:center"><button class="qd-coled" title="Mover para a esquerda" onclick="qdColMover('${c.k}',-1)">◀</button><button class="qd-coled" title="Mover para a direita" onclick="qdColMover('${c.k}',1)">▶</button><button class="qd-coled" title="Renomear / reordenar colunas" onclick="abrirColunas()">✏</button><span class="qd-cnt">${cards.length}</span></span></div>
       ${corpo||'<div style="font-size:11.5px;color:var(--gray-400);padding:14px 4px;text-align:center">Nada aqui</div>'}
       ${add?`<button class="qd-add" onclick="${add[1]}">${add[0]}</button>`:''}
     </div>`;
@@ -5170,7 +5324,21 @@ function _qdCardHTML(x){
     ${x.sit?`<span class="qd-sit">${escH(x.sit)}</span>`:''}${b?`<span class="qd-badge" style="background:${t.bg};color:${t.c}">${escH(b.txt)}</span>`:''}
   </div>`;
 }
-function qdDrop(ev,col){ev.preventDefault();if(!_qdDrag)return;const [k,id]=_qdDrag.split(':');_qdDrag=null;qdMover(k,id,col)}
+// Colunas flutuantes: arrastar o título (PC) ou usar ◀ ▶ (celular) para trocar a posição
+let _qdColDrag=null;
+function qdColDragStart(ev,k){_qdColDrag=k;_qdDrag=null;ev.dataTransfer.effectAllowed='move';try{ev.dataTransfer.setData('text/plain','col:'+k)}catch(e){}ev.currentTarget.closest('.qd-col').classList.add('qd-col-arr');ev.stopPropagation()}
+function qdColDragEnd(){_qdColDrag=null;document.querySelectorAll('.qd-col').forEach(c=>c.classList.remove('qd-col-arr','qd-over','qd-ins-e','qd-ins-d'))}
+function qdColOver(ev,el){
+  if(_qdColDrag){if(el.dataset.col===_qdColDrag)return;const r=el.getBoundingClientRect(),dir=ev.clientX<r.left+r.width/2;el.classList.toggle('qd-ins-e',dir);el.classList.toggle('qd-ins-d',!dir);}
+  else el.classList.add('qd-over');
+}
+function _qdColSalvarOrdem(ordem){const cfg=ST.qdCols||{};ST.qdCols={ordem,nomes:cfg.nomes||{}};save();renderQuadro()}
+function qdColMover(k,d){const o=_qdColsCfg().map(c=>c.k),i=o.indexOf(k),j=i+d;if(i<0||j<0||j>=o.length)return;[o[i],o[j]]=[o[j],o[i]];_qdColSalvarOrdem(o)}
+function qdDrop(ev,col){ev.preventDefault();
+  if(_qdColDrag){const k=_qdColDrag;_qdColDrag=null;if(k===col){qdColDragEnd();return}
+    const el=ev.currentTarget,r=el.getBoundingClientRect(),antes=ev.clientX<r.left+r.width/2;
+    const o=_qdColsCfg().map(c=>c.k).filter(x=>x!==k);o.splice(o.indexOf(col)+(antes?0:1),0,k);qdColDragEnd();_qdColSalvarOrdem(o);_toastPrazo('Coluna movida');return}
+  if(!_qdDrag)return;const [k,id]=_qdDrag.split(':');_qdDrag=null;qdMover(k,id,col)}
 function qdMover(k,id,col){
   if(k==='e'){
     if(col==='execucao'){if(confirm('O orçamento entra em execução quando o pagamento inicial é registrado.\n\nRegistrar o pagamento inicial agora?'))qdReceberSinal(id);}
