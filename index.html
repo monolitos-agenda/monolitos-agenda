@@ -2649,13 +2649,17 @@ function abrirDocParaImpressao(htmlDoc,nomeArquivo){
     // Página do PDF do tamanho exato do conteúdo (largura A4 = 210mm), evitando uma 2ª página
     // quase em branco quando o conteúdo passa por poucos milímetros da altura padrão do A4.
     const pxParaMm=210/794;
-    const alturaMm=Math.max(1,container.scrollHeight*pxParaMm);
+    // +4mm de folga: o html2pdf recalcula o layout num clone e pequenas diferenças de quebra de linha
+    // empurravam a última linha (rodapé) para uma 2ª página.
+    const alturaMm=Math.max(1,Math.ceil(container.getBoundingClientRect().height)*pxParaMm+4);
     window.html2pdf().set({
       margin:0,
       filename,
       image:{type:'jpeg',quality:0.95},
-      html2canvas:{scale:2,useCORS:true,backgroundColor:'#ffffff'},
-      jsPDF:{unit:'mm',format:[210,alturaMm],orientation:'portrait'},
+      html2canvas:{scale:2,useCORS:true,backgroundColor:'#ffffff',windowWidth:794,scrollX:0,scrollY:0},
+      // Se o conteúdo for mais baixo que 210mm, o jsPDF em 'portrait' inverte largura/altura e corta a
+      // lateral direita; por isso a orientação acompanha a proporção real da página.
+      jsPDF:{unit:'mm',format:[210,alturaMm],orientation:alturaMm>=210?'portrait':'landscape'},
       pagebreak:{mode:['avoid-all']}
     }).from(container).outputPdf('blob').then(blob=>{
       try{document.body.removeChild(container)}catch(e){}
@@ -6528,7 +6532,11 @@ function imprimirResultadoConsulta(){
   const doc = `<!DOCTYPE html><html><head><meta charset="utf-8">
   <title>${__ultimoResultadoConsultaTitulo}</title>
   <style>
-    body{font-family:'DM Sans',Arial,sans-serif;color:#1a1a2e;padding:28px;max-width:700px;margin:0 auto}
+    /* Margens ficam no wrapper .cdoc (e não no body): no Android o PDF é gerado só com o conteúdo
+       do body, então estilos aplicados ao body se perdiam e o texto saía colado/cortado nas bordas. */
+    body{margin:0}
+    .cdoc{font-family:'DM Sans',Arial,sans-serif;color:#1a1a2e;padding:28px 34px;max-width:794px;margin:0 auto;box-sizing:border-box}
+    .cdoc span,.cdoc div{overflow-wrap:anywhere}
     .ch{display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #0f2240;padding-bottom:12px;margin-bottom:18px}
     .ch h1{font-size:16px;margin:0 0 4px}
     .ch .ci{font-size:10.5px;color:#666}
@@ -6537,15 +6545,15 @@ function imprimirResultadoConsulta(){
     .row b{color:#666;font-weight:500}
     .row span{font-weight:600;text-align:right}
     .ft{margin-top:20px;padding-top:8px;border-top:1px solid #eee;font-size:9.5px;color:#999;text-align:center}
-    @media print{body{padding:12mm}}
-  </style></head><body>
+    @media print{.cdoc{padding:12mm}}
+  </style></head><body><div class="cdoc">
   <div class="ch">
     <div><h1>${EMP.razao||EMP.nomeCurto||''}</h1><div class="ci">CNPJ: ${EMP.cnpj||''} &nbsp;|&nbsp; ${EMP.end||''}<br>${EMP.email||''} · ${EMP.cel||''}</div></div>
   </div>
   <div class="tt">${__ultimoResultadoConsultaTitulo} — gerado em ${agora}</div>
   ${__ultimoResultadoConsultaHtml}
   <div class="ft">Documento gerado pelo Top-Agenda a partir de consulta Direct Data. Uso interno.</div>
-  </body></html>`;
+  </div></body></html>`;
   abrirDocParaImpressao(doc, __ultimoResultadoConsultaTitulo);
 }
 
