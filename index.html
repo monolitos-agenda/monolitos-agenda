@@ -219,6 +219,9 @@ select.form-control{cursor:pointer}
 .qd-sit{display:inline-block;font-size:10px;font-weight:500;padding:1px 7px;border-radius:8px;margin-top:5px;margin-right:4px;background:var(--gray-100);color:var(--gray-700)}
 .qd-grp{font-size:10.5px;font-weight:600;color:var(--gray-500);text-transform:uppercase;letter-spacing:.04em;margin:8px 4px 5px;display:flex;justify-content:space-between}
 .qd-local{font-size:11px;color:var(--navy);margin-top:3px;font-weight:500}
+.prot-st{font-size:11.5px;font-weight:800;margin-top:2px;letter-spacing:.02em;text-transform:uppercase}.prot-st.ok{color:var(--green)}.prot-st.pend{color:var(--red)}.prot-st.neu{color:var(--gray-500)}
+.qd-ult{position:relative}.qd-ult-ed{border:none;background:none;cursor:pointer;font-size:11px;padding:0 2px;margin-left:3px;opacity:.6}.qd-ult-ed:hover{opacity:1}
+.tl-ed{border:none;background:none;cursor:pointer;font-size:11px;padding:0 3px;opacity:.55;flex-shrink:0}.tl-ed:hover{opacity:1}
 .oc-acts{display:flex;gap:2px;flex:0 0 auto}
 .oc-acts .btn{padding:1px 6px}
 .oc-subst{outline:2px solid var(--gold);outline-offset:1px}
@@ -1020,6 +1023,23 @@ var docx=function(e){"use strict";var t=Object.defineProperty,r=Object.definePro
     <button class="btn btn-ghost" onclick="closeM('modal-qd')">✕</button>
   </div>
   <div class="modal-body" id="qd-det"></div>
+</div></div>
+
+<!-- MODAL EDITAR ANDAMENTO (correção rápida de uma linha do histórico) -->
+<div class="modal-overlay" id="modal-edoc" style="display:none">
+<div class="modal" style="max-width:460px">
+  <div class="modal-header"><div><div class="modal-title">✏ Editar andamento</div><div style="font-size:12px;color:var(--gray-500);margin-top:2px" id="edoc-sub"></div></div><button class="btn btn-ghost" onclick="closeM('modal-edoc')">✕</button></div>
+  <div class="modal-body">
+    <input type="hidden" id="edoc-dt"><input type="hidden" id="edoc-did"><input type="hidden" id="edoc-oid">
+    <div class="form-group"><label>Data</label><input class="form-control" type="date" id="edoc-data"></div>
+    <div class="form-group"><label>Andamento</label><textarea class="form-control" id="edoc-texto" rows="3"></textarea>
+      <div id="edoc-hint" style="font-size:11px;color:var(--gray-500);margin-top:4px"></div></div>
+  </div>
+  <div class="modal-footer">
+    <button class="btn btn-danger btn-sm" onclick="excluirOcEd()" style="margin-right:auto">Excluir</button>
+    <button class="btn btn-outline" onclick="closeM('modal-edoc')">Cancelar</button>
+    <button class="btn btn-gold" onclick="salvarOcEd()">Salvar</button>
+  </div>
 </div></div>
 
 <!-- MODAL CARTÃO LIVRE -->
@@ -4567,6 +4587,18 @@ function protInfoExig(p){
   return{nivel:r<=3?'urgente':'ok',cor:r<=3?'var(--amber)':'var(--blue)',txt:`Cumprir exigência: faltam ${r} d.u.`};
 }
 function _protsDaOS(orcId){return _prots().filter(p=>p.orcId===orcId)}
+// Status atual do protocolo em destaque: verde = em análise, vermelho = pendente (nota devolutiva)
+function protStatusInfo(p){
+  if(!p)return null;
+  switch(p.situacao){
+    case 'exigencia':return{cls:'pend',txt:'● Pendente — nota devolutiva'};
+    case 'reingresso':return{cls:'ok',txt:'● Em reanálise'};
+    case 'concluido':return{cls:'ok',txt:'✓ Registrado / concluído'};
+    case 'cancelado':return{cls:'neu',txt:'✕ Cancelado'};
+    default:return{cls:'ok',txt:'● Em análise'};
+  }
+}
+function protStatusHTML(p,estilo){const i=protStatusInfo(p);return i?`<div class="prot-st ${i.cls}"${estilo?` style="${estilo}"`:''}>${i.txt}</div>`:''}
 function protChipsOS(orcId){
   return _protsDaOS(orcId).filter(_protAtivo).map(p=>{const s=PROT_SIT[p.situacao]||PROT_SIT.protocolado;
     return`<span class="chip" onclick="event.stopPropagation();abrirProtocolo('${p.id}')" style="cursor:pointer;font-size:10px;background:${s.bg};color:${s.c}">${p.forma==='balcao'?'☎':'🌐'} ${escH((p.orgao||'').slice(0,22))} ${escH(p.numero||'')}</span>`}).join('');
@@ -4668,8 +4700,8 @@ function _ocLinhaHTML(o,ativa,editavel){
   const sit=o.tipo==='sit',emEd=editavel&&_ocSubst===o.id;
   return`<div class="${emEd?'oc-subst':''}" style="display:flex;gap:10px;align-items:flex-start;padding:7px 10px;margin-bottom:4px;border-radius:8px;${ativa?'background:var(--gold-pale,#fbf6e9);border-left:3px solid var(--gold)':'border-left:3px solid var(--gray-200);opacity:.8'}">
     <span style="font-size:11.5px;color:${ativa?'var(--navy)':'var(--gray-500)'};white-space:nowrap;font-weight:${ativa?'700':'500'}">${fmtD(o.data)}</span>
-    <span style="flex:1;font-size:12.5px;color:var(--gray-900);${ativa?'font-weight:600':''}">${sit?`<span class="chip" style="font-size:10px;background:var(--gray-100);color:var(--gray-700)">Situação: ${escH(o.texto)}</span>`:escH(o.texto)}${ativa?' <span class="chip" style="font-size:9.5px;background:var(--navy);color:white;margin-left:4px">ATUAL</span>':''}${emEd?' <span class="chip" style="font-size:9.5px;background:var(--gold);color:var(--navy);margin-left:4px">substituindo…</span>':''}</span>
-    ${editavel?`<span class="oc-acts"><button type="button" class="btn btn-ghost btn-sm" onclick="ocEditar('${o.id}')" title="Substituir por novo texto/data">✏</button><button type="button" class="btn btn-ghost btn-sm" onclick="ocRemover('${o.id}')" title="Excluir do histórico">✕</button></span>`:''}
+    <span style="flex:1;font-size:12.5px;color:var(--gray-900);${ativa?'font-weight:600':''}">${sit?`<span class="chip" style="font-size:10px;background:var(--gray-100);color:var(--gray-700)">Situação: ${escH(o.texto)}</span>`:escH(o.texto)}${ativa?' <span class="chip" style="font-size:9.5px;background:var(--navy);color:white;margin-left:4px">ATUAL</span>':''}${emEd?' <span class="chip" style="font-size:9.5px;background:var(--gold);color:var(--navy);margin-left:4px">editando…</span>':''}</span>
+    ${editavel?`<span class="oc-acts"><button type="button" class="btn btn-ghost btn-sm" onclick="ocEditar('${o.id}')" title="Editar (corrigir texto/data)">✏</button><button type="button" class="btn btn-ghost btn-sm" onclick="ocRemover('${o.id}')" title="Excluir do histórico">✕</button></span>`:''}
   </div>`;
 }
 // Edição do histórico (mesma lógica nas 3 janelas: protocolo, andamento rápido do protocolo e andamento da OS/cartão)
@@ -4682,7 +4714,7 @@ function ocEditar(oid){
   const o=_ocEdit.find(x=>x.id===oid);if(!o)return;const c=OC_CTX[_ocCtx];
   _ocSubst=oid;
   document.getElementById(c.data).value=o.data||today();document.getElementById(c.txt).value=o.texto;
-  const b=document.getElementById(c.btn);if(b)b.textContent='✓ Substituir';
+  const b=document.getElementById(c.btn);if(b)b.textContent='✓ Salvar edição';
   c.render();document.getElementById(c.txt).focus();
 }
 function ocRemover(oid){
@@ -4801,6 +4833,41 @@ function salvarAndamentoProt(semAlteracao){
   _syncCompProt(p);
   save();closeM('modal-prot-and');_refreshControle();_toastPrazo(semAlteracao?'✓ Consulta registrada':'✓ Andamento registrado');
 }
+// ===== Editar uma linha do andamento direto do Quadro (corrigir erro de digitação ou data) =====
+function _ocDono(dt,did){return dt==='p'?_prots().find(x=>x.id===did):_achaItem(did)}
+function _ocListaDono(dt,d){return dt==='p'?_ocs(d):_ocsOS(d)}
+function editarOc(dt,did,oid){
+  const d=_ocDono(dt,did);if(!d)return;
+  const o=_ocListaDono(dt,d).find(x=>x.id===oid);if(!o){_toastPrazo('Andamento não encontrado');return}
+  document.getElementById('edoc-dt').value=dt;document.getElementById('edoc-did').value=did;document.getElementById('edoc-oid').value=oid;
+  document.getElementById('edoc-sub').textContent=dt==='p'?`Prot. ${d.numero||'s/ nº'} — ${_protCliente(d)}`:(d.isCartao?d.titulo:`OS ${d.num} — ${d.cliente}`);
+  document.getElementById('edoc-data').value=o.data||today();
+  const t=document.getElementById('edoc-texto');t.value=o.texto||'';
+  const sit=o.tipo==='sit';t.readOnly=sit;t.style.background=sit?'var(--gray-50)':'';
+  document.getElementById('edoc-hint').textContent=sit?'Linha automática de mudança de situação — aqui só a data pode ser corrigida. Para mudar a situação use "+ Registrar andamento".':'';
+  openM('modal-edoc');setTimeout(()=>{if(!sit){t.focus();t.setSelectionRange(t.value.length,t.value.length)}},60);
+}
+function _ocPosEdicao(dt,d){
+  if(dt==='p'){_syncFase(d);_syncCompProt(d);}
+  else{const at=_ocAtiva(_ocsOS(d));d.andamento=at?at.texto:'';d.andamentoData=at?at.data:'';_syncCompOSProx(d);}
+  save();closeM('modal-edoc');_refreshControle();
+}
+function salvarOcEd(){
+  const dt=document.getElementById('edoc-dt').value,did=document.getElementById('edoc-did').value,oid=document.getElementById('edoc-oid').value;
+  const d=_ocDono(dt,did);if(!d)return;const o=_ocListaDono(dt,d).find(x=>x.id===oid);if(!o)return;
+  const txt=document.getElementById('edoc-texto').value.trim();
+  if(!txt){alert('O texto do andamento não pode ficar vazio. Para apagar a linha use "Excluir".');return}
+  o.data=document.getElementById('edoc-data').value||o.data||today();
+  if(o.tipo!=='sit')o.texto=txt;
+  _ocPosEdicao(dt,d);_toastPrazo('✓ Andamento corrigido');
+}
+function excluirOcEd(){
+  const dt=document.getElementById('edoc-dt').value,did=document.getElementById('edoc-did').value,oid=document.getElementById('edoc-oid').value;
+  const d=_ocDono(dt,did);if(!d)return;
+  if(!confirm('Excluir esta linha do histórico?'))return;
+  d.oc=_ocListaDono(dt,d).filter(x=>x.id!==oid);
+  _ocPosEdicao(dt,d);_toastPrazo('Linha excluída do histórico');
+}
 function _refreshControle(){
   renderDash();
   if(_qdModo==='lista'&&document.getElementById('view-quadro').classList.contains('active'))renderProtocolos();
@@ -4848,6 +4915,7 @@ function renderProtocolos(){
         <div style="font-size:13px;font-weight:600;color:var(--navy);display:flex;gap:6px;flex-wrap:wrap;align-items:center">${escH(_protCliente(p))}${_protOS(p)?`<span class="chip badge-navy" style="font-size:9.5px">OS ${escH(_protOS(p).num)}</span>`:''}</div>
         ${p.descricao?`<div style="font-size:12px;color:var(--gray-700);margin-top:1px">${escH(p.descricao)}</div>`:''}
         <div style="font-size:12px;color:var(--gray-700);margin-top:2px">${(LOCAL_TIPOS[_localTipo(p.orgao)]||{}).ic||'🏛'} ${escH(p.orgao||'—')} · <strong>Prot. ${escH(p.numero||'—')}</strong> · entrada ${fmtD(p.dataEntrada)}</div>
+        ${protStatusHTML(p)}
         ${p.fase||p.proxEtapa||p.proxData?`<div style="margin-top:7px;padding:8px 10px;background:var(--gray-50);border-radius:8px;border-left:3px solid var(--navy)">
           ${p.fase?`<div style="font-size:12.5px;color:var(--navy)">📍 <span style="font-size:11px;color:var(--gray-500)">${fmtD(p.faseData)}</span> — <strong>${escH(p.fase)}</strong></div>`:''}
           ${ocAnt?`<div style="font-size:11px;color:var(--gray-400);margin-top:2px;opacity:.8">${fmtD(ocAnt.data)} — ${escH(ocAnt.texto.slice(0,90))}${ocOrd.length>2?` <span style="font-style:italic">(+${ocOrd.length-2} no histórico)</span>`:''}</div>`:''}
@@ -5136,7 +5204,7 @@ function _qdEnriquecer(it){
     if(ex)sinais.push({tom:ex.nivel==='ok'?'neutral':(ex.nivel==='urgente'?'warning':'danger'),txt:ex.nivel==='atrasado'?'Exigência vencida':ex.nivel==='hoje'?'Exigência vence hoje':_diasCorridos(today(),p.prazoExig)===1?'Exigência vence amanhã':'Exigência até '+fmtD(p.prazoExig).slice(0,5),d:p.prazoExig});
   };
   const sitDe=et=>{if(et==='cliente'||et==='terceiros')fl.aguardando=true;return et&&et!=='execucao'?PRAZO_ETAPAS[et]||'':''};
-  let titulo='',sub='',prox='',proxD='',proxProt='',col='',busca='',sit='',local='',localTxt='';
+  let titulo='',sub='',prox='',proxD='',proxProt='',col='',busca='',sit='',local='',localTxt='',stProt=null;
   if(it.k==='e'){
     const o=it.ref,d=_orcDataEnvio(o),n=d?Math.max(0,_diasCorridos(d,today())):0;
     titulo=o.cliente;sub=`Orç. ${o.num} · ${fmtM(o.valor)}${_srvResumo(o)?' · '+_srvResumo(o).slice(0,40):''}`;
@@ -5155,7 +5223,7 @@ function _qdEnriquecer(it){
     else{prox=o.andamento||'';proxD=o.proxData||'';}
     col=_qdColunaOS(o);
     if(col==='execucao')sit=sitDe(_qdEtapa(o));
-    if(col==='cartorio'&&pa[0]){local=pa[0].orgao||'';localTxt=[pa[0].orgao,pa[0].numero&&'Prot. '+pa[0].numero].filter(Boolean).join(' · ')+(pa.length>1?` (+${pa.length-1})`:'');}
+    if(col==='cartorio'&&pa[0]){stProt=pa[0];local=pa[0].orgao||'';localTxt=[pa[0].orgao,pa[0].numero&&'Prot. '+pa[0].numero].filter(Boolean).join(' · ')+(pa.length>1?` (+${pa.length-1})`:'');}
     if(_osAReceber(o)){fl.receber=true;sinais.push({tom:'success',txt:'Receber '+fmtM(_saldoOS(o))});}
     else if(o.prazo&&!o.prazo.entregueEm){
       const pi=prazoInfo(o);
@@ -5168,7 +5236,7 @@ function _qdEnriquecer(it){
   }else if(it.k==='p'){
     const p=it.ref;
     titulo=_protCliente(p);sub=p.descricao||'';
-    local=p.orgao||'';localTxt=[p.orgao,p.numero&&'Prot. '+p.numero].filter(Boolean).join(' · ');
+    local=p.orgao||'';localTxt=[p.orgao,p.numero&&'Prot. '+p.numero].filter(Boolean).join(' · ');stProt=p;
     prox=p.proxEtapa||p.fase||(PROT_SIT[p.situacao]||{}).t||'';proxD=p.proxData||'';
     col=p.coluna==='execucao'?'execucao':'cartorio';addProt(p);
     busca=[titulo,sub,prox,p.numero,p.orgao].join(' ');
@@ -5190,15 +5258,16 @@ function _qdEnriquecer(it){
   }
   // último movimento registrado (OS + seus protocolos, protocolo, cartão)
   let ocsUlt=[];
-  if(it.k==='o')ocsUlt=[..._ocsOS(it.ref),..._protsDaOS(it.ref.id).flatMap(p=>_ocs(p))];
-  else if(it.k==='p')ocsUlt=_ocs(it.ref);
-  else if(it.k==='c')ocsUlt=_ocsOS(it.ref);
+  const _dn=(l,t,id)=>l.map(o=>({...o,_dt:t,_did:id}));
+  if(it.k==='o')ocsUlt=[..._dn(_ocsOS(it.ref),'o',it.ref.id),..._protsDaOS(it.ref.id).flatMap(p=>_dn(_ocs(p),'p',p.id))];
+  else if(it.k==='p')ocsUlt=_dn(_ocs(it.ref),'p',it.ref.id);
+  else if(it.k==='c')ocsUlt=_dn(_ocsOS(it.ref),'o',it.ref.id);
   const ultO=ocsUlt.length?_ocOrdenadas(ocsUlt)[0]:null;
-  const ult=ultO&&ultO.data?{data:ultO.data,texto:(ultO.tipo==='sit'?'Situação: ':'')+ultO.texto,dias:Math.max(0,_diasCorridos(ultO.data,today()))}:null;
+  const ult=ultO&&ultO.data?{dt:ultO._dt,did:ultO._did,oid:ultO.id,data:ultO.data,texto:(ultO.tipo==='sit'?'Situação: ':'')+ultO.texto,dias:Math.max(0,_diasCorridos(ultO.data,today()))}:null;
   const rk={danger:0,warning:1,success:2,neutral:3};
   sinais.sort((a,b)=>rk[a.tom]-rk[b.tom]||String(a.d||'9').localeCompare(String(b.d||'9'))||(/^Exig/.test(b.txt)-/^Exig/.test(a.txt)));
   const topo=sinais[0],datas=topo?sinais.filter(x=>x.tom===topo.tom&&x.d).map(x=>String(x.d)).sort():[];
-  return{...it,ult,obs:(it.k==='r'?it.ref.obs:it.ref.notas)||'',titulo,sub,prox,proxD,proxProt,col,fl,sit,local,localTxt,badge:topo||null,rank:topo?rk[topo.tom]:4,dataOrd:datas[0]||'9999',busca:norm(busca)};
+  return{...it,ult,stProt,obs:(it.k==='r'?it.ref.obs:it.ref.notas)||'',titulo,sub,prox,proxD,proxProt,col,fl,sit,local,localTxt,badge:topo||null,rank:topo?rk[topo.tom]:4,dataOrd:datas[0]||'9999',busca:norm(busca)};
 }
 function qdSetFiltro(f){_qdFiltro=_qdFiltro===f?'':f;if(_qdModo==='lista')_qdModo='quadro';renderQuadro()}
 function qdAlternarModo(){_qdModo=_qdModo==='lista'?'quadro':'lista';renderQuadro()}
@@ -5322,7 +5391,8 @@ function _qdCardHTML(x){
     <div class="qd-ct">${escH(x.titulo||'—')}${tipo}</div>
     ${x.sub?`<div class="qd-cs">${escH(x.sub)}</div>`:''}
     ${x.localTxt&&x.k!=='p'?`<div class="qd-local">🏛 ${escH(x.localTxt)}</div>`:x.k==='p'&&x.localTxt?`<div class="qd-local">${escH(x.localTxt)}</div>`:''}
-    ${x.ult?`<div class="qd-ult${x.ult.dias>15?' velho':''}" title="Último movimento"><b>🕓 ${fmtD(x.ult.data).slice(0,5)}${x.ult.dias>15?` · há ${x.ult.dias} dias`:''}</b> — ${escH(x.ult.texto.slice(0,80))}${x.ult.texto.length>80?'…':''}</div>`:''}
+    ${x.stProt?protStatusHTML(x.stProt):''}
+    ${x.ult?`<div class="qd-ult${x.ult.dias>15?' velho':''}" title="Último movimento"><b>🕓 ${fmtD(x.ult.data).slice(0,5)}${x.ult.dias>15?` · há ${x.ult.dias} dias`:''}</b> — ${escH(x.ult.texto.slice(0,80))}${x.ult.texto.length>80?'…':''}${x.ult.dt?`<button class="qd-ult-ed" title="Editar este andamento (corrigir texto/data)" onclick="event.stopPropagation();editarOc('${x.ult.dt}','${x.ult.did}','${x.ult.oid}')">✏</button>`:''}</div>`:''}
     ${x.prox?`<div class="qd-cn">➡ ${escH(x.prox.slice(0,70))}</div>`:'<div class="qd-cn" style="color:var(--gray-400)">Sem próxima ação</div>'}
     ${x.obs?`<div class="qd-cn" style="color:var(--gray-500);font-style:italic">📝 ${escH(x.obs.slice(0,60))}${x.obs.length>60?'…':''}</div>`:''}
     ${x.sit?`<span class="qd-sit">${escH(x.sit)}</span>`:''}${b?`<span class="qd-badge" style="background:${t.bg};color:${t.c}">${escH(b.txt)}</span>`:''}
@@ -5399,11 +5469,12 @@ function qdOrcEnvio(id,d){const o=ST.orcamentos.find(x=>x.id===id);if(!o||!d)ret
 function abrirQD(k,id){_qdAberto={k,id};renderQDDetalhe();openM('modal-qd')}
 function _qdFecharE(fn){closeM('modal-qd');fn()}
 function _qdBtn(txt,js,prim){return`<button class="btn ${prim?'btn-gold':'btn-outline'} btn-sm" onclick="${js}">${txt}</button>`}
-function _qdTimeline(lista){
+function _qdTimeline(lista,dt,did){
   const ord=_ocOrdenadas(lista||[]);
+  const ed=o=>dt?`<button class="tl-ed" title="Editar este andamento" onclick="editarOc('${o._dt||dt}','${o._did||did}','${o.id}')">✏</button>`:'';
   if(!ord.length)return'<div style="font-size:12px;color:var(--gray-400)">Nenhuma ocorrência registrada.</div>';
   return ord.slice(0,8).map((o,i)=>`<div style="display:flex;gap:8px;font-size:12.5px;padding:3px 0;${i?'color:var(--gray-500)':'color:var(--gray-900);font-weight:600'}">
-    <span style="white-space:nowrap;${i?'':'color:var(--navy)'}">${fmtD(o.data).slice(0,5)}</span><span>${o.tipo==='sit'?'Situação: ':''}${escH(o.texto)}</span></div>`).join('')+(ord.length>8?`<div style="font-size:11px;color:var(--gray-400)">+ ${ord.length-8} anteriores</div>`:'');
+    <span style="white-space:nowrap;${i?'':'color:var(--navy)'}">${fmtD(o.data).slice(0,5)}</span><span style="flex:1">${o.tipo==='sit'?'Situação: ':''}${escH(o.texto)}</span>${ed(o)}</div>`).join('')+(ord.length>8?`<div style="font-size:11px;color:var(--gray-400)">+ ${ord.length-8} anteriores</div>`:'');
 }
 function _qdProxBox(texto,data,tom,acao){
   const t=QD_TOM[tom||'neutral'];
@@ -5446,11 +5517,11 @@ function renderQDDetalhe(){
       ${entregue?`<span class="qd-tag" style="font-size:11px">${_qdColLabel(col)}</span>`:`<div style="display:flex;gap:6px;flex-wrap:wrap">${_qdSelEtapa(id,_qdEtapa(o))}${selMover(col)}</div>`}</div>`;
     h+=_qdProxBox(it?it.prox:(o.proxEtapa||o.andamento),it?it.proxD:o.proxData,tom,it&&it.proxProt?_qdBtn('✏ Alterar',`protConsultei('${it.proxProt}')`):_qdBtn('✏ Alterar',`abrirAndamento('${id}')`));
     h+=`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px">
-      <div><div class="qd-sec">Linha do tempo</div>${_qdTimeline(_ocsOS(o))}</div>
+      <div><div class="qd-sec">Linha do tempo</div>${_qdTimeline(_ocsOS(o),'o',o.id)}</div>
       <div><div class="qd-sec">Protocolos</div>${pr.length?pr.map(p=>{const s=PROT_SIT[p.situacao]||{};const px=protProxInfo(p);
         return`<div style="border:1px solid var(--gray-200);border-radius:8px;padding:7px 9px;margin-bottom:6px;font-size:12px">
           <div style="font-weight:600;color:var(--navy)">${(LOCAL_TIPOS[_localTipo(p.orgao)]||{}).ic||'🏛'} ${escH(p.orgao||'—')} · ${escH(p.numero||'s/ nº')}</div>
-          <div style="color:var(--gray-500)">${s.t||''}${p.fase?' · '+escH(p.fase):''}</div>
+          ${protStatusHTML(p)}${p.fase?`<div style="color:var(--gray-500)">${escH(p.fase)}</div>`:''}
           ${px?`<div style="color:${px.cor}">${px.txt}</div>`:''}
           <div style="margin-top:4px;display:flex;gap:4px">${_qdBtn('+ Andamento',`protConsultei('${p.id}')`)}${_qdBtn('Abrir',`abrirProtocolo('${p.id}')`)}</div></div>`}).join(''):'<div style="font-size:12px;color:var(--gray-400)">Nenhum protocolo.</div>'}
         ${_certsDaOS(o.id).length?`<div class="qd-sec" style="margin-top:10px">Certidões</div>${_certsDaOS(o.id).map(c=>`<div style="font-size:12px;padding:3px 0;cursor:pointer" onclick="abrirCertidao('${c.id}')">📜 ${escH(_certTitulo(c))} · <span style="color:var(--gray-500)">${(CERT_SIT[c.situacao]||{}).t||''}</span></div>`).join('')}`:''}</div></div>`;
@@ -5462,9 +5533,9 @@ function renderQDDetalhe(){
     const col=p.coluna==='execucao'?'execucao':'cartorio',tom=it&&it.badge?it.badge.tom:'neutral',s=PROT_SIT[p.situacao]||{};
     document.getElementById('mqd-title').textContent=_protCliente(p)+(p.descricao?' · '+p.descricao:'');
     document.getElementById('mqd-sub').textContent=`${p.orgao||''} · Prot. ${p.numero||'s/ nº'} · ${PROT_FORMA[p.forma]||''}`;
-    h+=`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><div style="font-size:12px;color:${s.c||'var(--gray-500)'}">${s.t||''} · entrada ${fmtD(p.dataEntrada)}</div>${selMover(col)}</div>`;
+    h+=`<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><div>${protStatusHTML(p,'font-size:13px')}<div style="font-size:12px;color:var(--gray-500)">entrada ${fmtD(p.dataEntrada)}</div></div>${selMover(col)}</div>`;
     h+=_qdProxBox(p.proxEtapa||p.fase,p.proxData,tom,_qdBtn('✏ Alterar',`protConsultei('${id}')`));
-    h+=`<div class="qd-sec">Linha do tempo</div>${_qdTimeline(_ocs(p))}`;
+    h+=`<div class="qd-sec">Linha do tempo</div>${_qdTimeline(_ocs(p),'p',p.id)}`;
     h+=`<div class="qd-acts">${_qdBtn('+ Registrar andamento',`protConsultei('${id}')`,true)}${_qdBtn('✏ Editar protocolo',`abrirProtocolo('${id}')`)}${_qdBtn('📝 Pauta de hoje',`addPautaDe('prot','${id}')`)}</div>`;
   }else if(k==='r'){
     const c=_certs().find(x=>x.id===id);if(!c){closeM('modal-qd');return}
